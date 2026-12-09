@@ -156,9 +156,12 @@ ay8910sv_fleet ay_3 (.clk(clk_49m), .i(ay_i[3]), .o(ay_o[3]));
 
 ram_pool_pkg::pram_i_t [4:0] m_pr_i;
 ram_pool_pkg::pram_i_t       cb_pr_i, es_pr_i;
-ram_pool_pkg::pram_i_t [5:0] pool_i;
-ram_pool_pkg::pram_o_t [5:0] pool_o;
-assign pool_i = {use_exctsccr_snd ? es_pr_i : cb_pr_i, m_pr_i};
+ram_pool_pkg::pram_i_t [1:0] lb_pr_i;
+ram_pool_pkg::pram_i_t [7:0] pool_i;                   // 0-4 main / video (MAIN), 5 sound board, 6-7 sprite line buffer
+ram_pool_pkg::pram_o_t [7:0] pool_o;
+assign pool_i[4:0] = m_pr_i;
+assign pool_i[5]   = use_exctsccr_snd ? es_pr_i : cb_pr_i;
+assign pool_i[7:6] = lb_pr_i;
 
 dpram_dc #(.widthad_a(11), .width_a(8)) ram_0
 (
@@ -191,6 +194,17 @@ dpram_dc #(.widthad_a(11), .width_a(8)) ram_5
     .clock_b(clk_49m), .wren_b(pool_i[5].b_we), .address_b(pool_i[5].b_addr[10:0]), .data_b(pool_i[5].b_d), .q_b(pool_o[5].b_q)
 );
 
+dpram_dc #(.widthad_a(9), .width_a(8)) ram_6
+(
+    .clock_a(clk_49m), .wren_a(pool_i[6].a_we), .address_a(pool_i[6].a_addr[8:0]), .data_a(pool_i[6].a_d), .q_a(pool_o[6].a_q),
+    .clock_b(clk_49m), .wren_b(pool_i[6].b_we), .address_b(pool_i[6].b_addr[8:0]), .data_b(pool_i[6].b_d), .q_b(pool_o[6].b_q)
+);
+
+dpram_dc #(.widthad_a(9), .width_a(8)) ram_7
+(
+    .clock_a(clk_49m), .wren_a(pool_i[7].a_we), .address_a(pool_i[7].a_addr[8:0]), .data_a(pool_i[7].a_d), .q_a(pool_o[7].a_q),
+    .clock_b(clk_49m), .wren_b(pool_i[7].b_we), .address_b(pool_i[7].b_addr[8:0]), .data_b(pool_i[7].b_d), .q_b(pool_o[7].b_q)
+);
 wire [7:0] ay_din;
 wire       ay_addr_wr, ay_data_wr;
 wire [7:0] sound_latch;
@@ -256,7 +270,8 @@ ChampionBaseball_MAIN main_board
     .video_vblank(video_vblank),
 
     .z80_0_i(z80_0_i), .z80_0_o(z80_0_o), .mcu_0_i(mcu_0_i), .mcu_0_o(mcu_0_o),
-    .pr_i(m_pr_i), .pr_o(pool_o[4:0])
+    .pr_i(m_pr_i), .pr_o(pool_o[4:0]),
+    .lb_i(lb_pr_i), .lb_o(pool_o[7:6])
 );
 
 wire signed [15:0] snd_mono;

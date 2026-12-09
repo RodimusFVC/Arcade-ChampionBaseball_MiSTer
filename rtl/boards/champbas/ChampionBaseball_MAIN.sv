@@ -60,7 +60,9 @@ module ChampionBaseball_MAIN
     output chip_pool_pkg::alpha8201_i_t mcu_0_i,
     input  chip_pool_pkg::alpha8201_o_t mcu_0_o,
     output ram_pool_pkg::pram_i_t [4:0] pr_i,
-    input  ram_pool_pkg::pram_o_t [4:0] pr_o
+    input  ram_pool_pkg::pram_o_t [4:0] pr_o,
+    output ram_pool_pkg::pram_i_t [1:0] lb_i,     // video sprite line buffer (pool blocks 6 / 7), passed through
+    input  ram_pool_pkg::pram_o_t [1:0] lb_o
 );
 
     wire [15:0] A;
@@ -312,7 +314,8 @@ module ChampionBaseball_MAIN
         .HBlank(video_hblank),
         .VBlank(video_vblank),
 
-        .pr_i(pr_i[4:3]), .pr_o(pr_o[4:3])
+        .pr_i(pr_i[4:3]), .pr_o(pr_o[4:3]),
+        .lb_i(lb_i), .lb_o(lb_o)
     );
 
     reg [7:0] cpu_din;

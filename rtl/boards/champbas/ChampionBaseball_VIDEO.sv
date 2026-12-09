@@ -52,7 +52,9 @@ module ChampionBaseball_VIDEO
     output              VBlank,
 
     output ram_pool_pkg::pram_i_t [1:0] pr_i,
-    input  ram_pool_pkg::pram_o_t [1:0] pr_o
+    input  ram_pool_pkg::pram_o_t [1:0] pr_o,
+    output ram_pool_pkg::pram_i_t [1:0] lb_i,     // sprite line buffer: pool blocks 6 (pen) / 7 ({opaque, is4})
+    input  ram_pool_pkg::pram_o_t [1:0] lb_o
 );
 
     localparam H_TOTAL   = 9'd384;
@@ -266,8 +268,9 @@ module ChampionBaseball_VIDEO
     wire [7:0] tile_pen = is_exctsccr ? {1'b0, color_lat[3:0], p2_bit, tile_pix}
                                       : {1'b1, color_lat[4:0], tile_pix};
 
-    reg  [9:0] linebuf [0:511];
-    reg  [9:0] lb_q;
+    // sprite line buffer, 2 x 256 (bank = the half being drawn; the other half is shown): pool block 6 = pen,
+    // block 7 = {opaque, is4}. Port A writes the drawn half, port B reads the shown half, q one clock later.
+    wire [9:0] lb_q;
     reg        lb_bank = 1'b0;
 
     reg        lb_we;
@@ -275,10 +278,11 @@ module ChampionBaseball_VIDEO
     reg  [9:0] lb_wdata;
     wire [7:0] lb_raddr = sx;
 
-    always_ff @(posedge clk) begin
-        if (lb_we) linebuf[{lb_bank, lb_waddr}] <= lb_wdata;
-        lb_q <= linebuf[{~lb_bank, lb_raddr}];
-    end
+    assign lb_i[0].a_addr = {7'd0, lb_bank, lb_waddr};  assign lb_i[0].a_d = lb_wdata[7:0];         assign lb_i[0].a_we = lb_we;
+    assign lb_i[0].b_addr = {7'd0, ~lb_bank, lb_raddr}; assign lb_i[0].b_d = 8'd0;                  assign lb_i[0].b_we = 1'b0;
+    assign lb_i[1].a_addr = {7'd0, lb_bank, lb_waddr};  assign lb_i[1].a_d = {6'd0, lb_wdata[9:8]}; assign lb_i[1].a_we = lb_we;
+    assign lb_i[1].b_addr = {7'd0, ~lb_bank, lb_raddr}; assign lb_i[1].b_d = 8'd0;                  assign lb_i[1].b_we = 1'b0;
+    assign lb_q = {lb_o[1].b_q[1:0], lb_o[0].b_q};
 
     wire [7:0] spr_line = (v_raw + 8'd1) ^ {8{crt_flip}};
 
