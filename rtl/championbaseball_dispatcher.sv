@@ -62,31 +62,33 @@ wire  [7:0] gfx3_data;
 wire [12:0] mcu_addr;
 wire  [7:0] mcu_data;
 
-champbas_rom rom
-(
-    .clk(clk_49m),
-    .clk_dl(clk_49m),
+/////////////////////////////  ROM store (MRA indexes 0-2, 5-9)  /////////////////////////////
 
-    .ioctl_download(ioctl_download),
-    .ioctl_index(ioctl_index),
-    .ioctl_addr(ioctl_addr),
-    .ioctl_data(ioctl_data),
-    .ioctl_wr(ioctl_wr),
+// one dpram_dc per region: port A = the board's read address, port B = the ioctl download (region = index)
+wire dl = ioctl_wr && ioctl_download;
+// index 5: set id (0x00 champbas, 01 champbasj, 02 champbasja, 03 champbasjb, 04 champbb2, 05 champbb2j, 06 tbasebal,
+// 07 talbot, 08 exctsccr, 09 exctscc2, 0A exctsccrb)
+logic [7:0] set_id_r = 8'd0;
+always_ff @(posedge clk_49m) if (dl && ioctl_index == 8'd5 && ioctl_addr == 25'd0) set_id_r <= ioctl_data;
+assign set_id = set_id_r;
 
-    .set_id(set_id),
-
-    .maincpu_addr(maincpu_addr),   .maincpu_data(maincpu_data),
-    .gfx_p01_addr(gfx_p01_addr),   .gfx_p01_data(gfx_p01_data),
-    .prom_addr(prom_addr),         .prom_data(prom_data),
-
-    .audiocpu_addr(audiocpu_addr), .audiocpu_data(audiocpu_data),
-
-    .gfx_p3_addr(gfx_p3_addr),     .gfx_p3_data(gfx_p3_data),
-
-    .gfx3_addr(gfx3_addr),         .gfx3_data(gfx3_data),
-
-    .mcu_addr(mcu_addr),           .mcu_data(mcu_data)
-);
+// 0: main Z80 32K | 1: sound Z80 64K (the full Z80 address) | 2: gfx planes 0 / 1, tiles then sprites
+dpram_dc #(.widthad_a(15)) maincpu_rom  (.clock_a(clk_49m), .address_a(maincpu_addr),  .q_a(maincpu_data),
+    .clock_b(clk_49m), .address_b(ioctl_addr[14:0]), .data_b(ioctl_data), .wren_b(dl && ioctl_index == 8'd0));
+dpram_dc #(.widthad_a(16)) audiocpu_rom (.clock_a(clk_49m), .address_a(audiocpu_addr), .q_a(audiocpu_data),
+    .clock_b(clk_49m), .address_b(ioctl_addr[15:0]), .data_b(ioctl_data), .wren_b(dl && ioctl_index == 8'd1));
+dpram_dc #(.widthad_a(14)) gfx_p01_rom  (.clock_a(clk_49m), .address_a(gfx_p01_addr),  .q_a(gfx_p01_data),
+    .clock_b(clk_49m), .address_b(ioctl_addr[13:0]), .data_b(ioctl_data), .wren_b(dl && ioctl_index == 8'd2));
+// 6: ALPHA-8201 / 8302 MCU program | 7: colour PROMs (palette + pen LUT) | 8: exctsccr plane-2 source (6_c5, raw)
+// 9: 4bpp sprites (Exciting Soccer family)
+dpram_dc #(.widthad_a(13)) mcu_rom      (.clock_a(clk_49m), .address_a(mcu_addr),      .q_a(mcu_data),
+    .clock_b(clk_49m), .address_b(ioctl_addr[12:0]), .data_b(ioctl_data), .wren_b(dl && ioctl_index == 8'd6));
+dpram_dc #(.widthad_a(10)) prom_rom     (.clock_a(clk_49m), .address_a(prom_addr),     .q_a(prom_data),
+    .clock_b(clk_49m), .address_b(ioctl_addr[9:0]),  .data_b(ioctl_data), .wren_b(dl && ioctl_index == 8'd7));
+dpram_dc #(.widthad_a(13)) gfx_p3_rom   (.clock_a(clk_49m), .address_a(gfx_p3_addr),   .q_a(gfx_p3_data),
+    .clock_b(clk_49m), .address_b(ioctl_addr[12:0]), .data_b(ioctl_data), .wren_b(dl && ioctl_index == 8'd8));
+dpram_dc #(.widthad_a(13)) gfx3_rom     (.clock_a(clk_49m), .address_a(gfx3_addr),     .q_a(gfx3_data),
+    .clock_b(clk_49m), .address_b(ioctl_addr[12:0]), .data_b(ioctl_data), .wren_b(dl && ioctl_index == 8'd9));
 
 wire use_exctsccr_snd = (set_id == 8'h08) || (set_id == 8'h09);
 
@@ -94,9 +96,9 @@ chip_pool_pkg::z80r_i_t      z80_0_i, z80_1_i, cb_z80_i, es_z80_i;
 chip_pool_pkg::z80r_o_t      z80_0_o, z80_1_o;
 chip_pool_pkg::alpha8201_i_t mcu_0_i;
 chip_pool_pkg::alpha8201_o_t mcu_0_o;
-chip_pool_pkg::ayr_i_t       cb_ay_i;
-chip_pool_pkg::ayr_i_t [3:0] es_ay_i, ay_i;
-chip_pool_pkg::ay_o_t  [3:0] ay_o;
+chip_pool_pkg::ay8910_i_t    cb_ay_i;
+chip_pool_pkg::ay8910_i_t [3:0] es_ay_i, ay_i;
+chip_pool_pkg::ay8910_o_t [3:0] ay_o;
 
 assign z80_1_i = use_exctsccr_snd ? es_z80_i : cb_z80_i;
 assign ay_i    = use_exctsccr_snd ? es_ay_i : {es_ay_i[3:1], cb_ay_i};
@@ -123,17 +125,12 @@ alpha8201 #(.CEN_DIV(16'd511)) mcu_0
     .dbg_pc(), .dbg_op(), .dbg_illegal(), .dbg_mcu_ram_addr(), .dbg_mcu_rd_en(), .dbg_mcu_wr_en()
 );
 
-generate
-    genvar k;
-    for (k = 0; k < 4; k = k + 1) begin : g_ay
-        jt49_bus #(.COMP(3'b100)) ay
-        (
-            .rst_n(ay_i[k].rst_n), .clk(clk_49m), .clk_en(ay_i[k].ce), .bdir(ay_i[k].bdir), .bc1(ay_i[k].bc1),
-            .din(ay_i[k].din), .sel(1'b1), .dout(ay_o[k].dout), .sound(ay_o[k].sound), .A(ay_o[k].a), .B(ay_o[k].b),
-            .C(ay_o[k].c), .sample(), .IOA_in(ay_i[k].ioa_in), .IOA_out(), .IOB_in(ay_i[k].iob_in), .IOB_out(ay_o[k].iob_out)
-        );
-    end
-endgenerate
+//   ay_0..ay_3   AY-3-8910 (default tables = legacy output, 1K loads; no port callbacks): champbas board uses ay_0,
+//                Exciting Soccer board ay_0..ay_3 (Exciting Soccer II ay_0, ay_1)
+ay8910sv_fleet ay_0 (.clk(clk_49m), .i(ay_i[0]), .o(ay_o[0]));
+ay8910sv_fleet ay_1 (.clk(clk_49m), .i(ay_i[1]), .o(ay_o[1]));
+ay8910sv_fleet ay_2 (.clk(clk_49m), .i(ay_i[2]), .o(ay_o[2]));
+ay8910sv_fleet ay_3 (.clk(clk_49m), .i(ay_i[3]), .o(ay_o[3]));
 
 //   0  2K    work RAM 8800 (port B hiscore)
 //   1  1K    ext RAM 6000 (no-MCU sets)

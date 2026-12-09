@@ -4,7 +4,7 @@
 //
 //  Boards never instantiate a CPU, MCU, sound chip, ROM store or board RAM. They live ONCE in the dispatcher
 //  rtl/championbaseball_dispatcher.sv: Z80s z80_0 (main) / z80_1 (sound), ALPHA-8201/8302 mcu_0, AY-3-8910 ay_0-3
-//  (chip_pool_pkg buses: z80r_*, alpha8201_*, ayr_i_t / ay_o_t), the ROM blocks in rtl/ram_rom/champbas_rom.sv
+//  (chip_pool_pkg buses: z80r_*, alpha8201_*, ay8910_i_t / ay8910_o_t), the ROM blocks in rtl/ram_rom/champbas_rom.sv
 //  (one per MRA index) and the 6 board RAM pool blocks (ram_pool_pkg: 0 = 2K, 1-2 = 1K, 3-5 = 2K).
 //  To add a board: copy this file to rtl/boards/<board>/<board>.sv, add it to files.qip + verilator/Makefile,
 //  instance it in the dispatcher, put its buses on the dispatcher muxes (z80_1_i / ay_i / pool_i, selected by set_id)
@@ -22,8 +22,8 @@ module board_template
 
     output chip_pool_pkg::z80r_i_t       z80_1_i,
     input  chip_pool_pkg::z80r_o_t       z80_1_o,
-    output chip_pool_pkg::ayr_i_t  [3:0] ay_i,
-    input  chip_pool_pkg::ay_o_t   [3:0] ay_o,
+    output chip_pool_pkg::ay8910_i_t [3:0] ay_i,
+    input  chip_pool_pkg::ay8910_o_t [3:0] ay_o,
 
     output logic [15:0] rom_addr,       // sound ROM (index 1) read port
     input  logic  [7:0] rom_data,

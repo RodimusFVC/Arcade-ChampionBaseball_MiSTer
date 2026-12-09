@@ -20,8 +20,8 @@ module ChampionBaseball_SND
 
     output chip_pool_pkg::z80r_i_t z80_1_i,
     input  chip_pool_pkg::z80r_o_t z80_1_o,
-    output chip_pool_pkg::ayr_i_t  ay_0_i,
-    input  chip_pool_pkg::ay_o_t   ay_0_o,
+    output chip_pool_pkg::ay8910_i_t ay_0_i,
+    input  chip_pool_pkg::ay8910_o_t ay_0_o,
     output ram_pool_pkg::pram_i_t  pr_i,
     input  ram_pool_pkg::pram_o_t  pr_o
 );
@@ -81,33 +81,22 @@ module ChampionBaseball_SND
         end else if (cen_ay) ay_pending <= 1'b0;
     end
 
-    wire [7:0] ayA_raw, ayB_raw, ayC_raw;
+    // The AY mix carries the chip's output-curve offset (-12288 with every channel off); a slow high-pass removes it
+    // (reset value = the idle level, so no step at power-up). One AY step per cen_ay.
+    reg  signed [32:0] ay_dc = -33'sd402653184;
+    wire signed [17:0] ay_x  = $signed(ay_0_o.mix) - ay_dc[32:15];
+    always_ff @(posedge clk) begin
+        if (reset)       ay_dc <= -33'sd402653184;
+        else if (cen_ay) ay_dc <= ay_dc + 33'(ay_x);
+    end
 
-    assign ayA_raw = ay_0_o.a;
-    assign ayB_raw = ay_0_o.b;
-    assign ayC_raw = ay_0_o.c;
-
-    reg div = 1'b0;
-    always_ff @(posedge clk) div <= ~div;
-    wire cen_dcrm = ~div;
-
-    wire signed [15:0] ayA_dc, ayB_dc, ayC_dc;
-
-    jt49_dcrm2 #(16) dcrm_A
-    ( .clk(clk), .cen(cen_dcrm), .rst(reset), .din({3'd0, ayA_raw, 5'd0}), .dout(ayA_dc) );
-    jt49_dcrm2 #(16) dcrm_B
-    ( .clk(clk), .cen(cen_dcrm), .rst(reset), .din({3'd0, ayB_raw, 5'd0}), .dout(ayB_dc) );
-    jt49_dcrm2 #(16) dcrm_C
-    ( .clk(clk), .cen(cen_dcrm), .rst(reset), .din({3'd0, ayC_raw, 5'd0}), .dout(ayC_dc) );
-
-    wire signed [17:0] ay_sum = {{2{ayA_dc[15]}}, ayA_dc}
-                              + {{2{ayB_dc[15]}}, ayB_dc}
-                              + {{2{ayC_dc[15]}}, ayC_dc};
+    // AY level = 329/1024 (0.321) of the chip's output scale (32768 = 1.0)
+    wire signed [27:0] ay_scaled = ay_x * 28'sd329;
+    wire signed [17:0] ay_lvl    = ay_scaled[27:10];
 
     wire signed [17:0] dac_x  = {dac_signed[16], dac_signed};
 
-    wire signed [17:0] mix = (dac_x  >>> 1) + (dac_x  >>> 2)
-                           + (ay_sum >>> 1) + (ay_sum >>> 3);
+    wire signed [17:0] mix = (dac_x  >>> 1) + (dac_x  >>> 2) + ay_lvl;
 
     assign sound_out = pause ? 16'sd0 : mix[15:0];
 
@@ -133,12 +122,15 @@ module ChampionBaseball_SND
     assign z80_1_i.int_n   = 1'b1;
     assign z80_1_i.nmi_n   = 1'b1;
     assign z80_1_i.di      = cpu_din;
-    assign ay_0_i.rst_n  = ~reset;
+    assign ay_0_i.rst    = reset;
     assign ay_0_i.ce     = cen_ay;
+    assign ay_0_i.sel    = 1'b1;
+    assign ay_0_i.bc2    = 1'b1;
     assign ay_0_i.bdir   = ay_pending;
     assign ay_0_i.bc1    = ay_bc1_lat;
     assign ay_0_i.din    = ay_din_lat;
     assign ay_0_i.ioa_in = 8'hFF;
     assign ay_0_i.iob_in = 8'hFF;
+    assign ay_0_i.ym = 1'b0;
 
 endmodule

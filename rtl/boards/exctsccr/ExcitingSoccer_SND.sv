@@ -17,8 +17,8 @@ module ExcitingSoccer_SND
 
     output chip_pool_pkg::z80r_i_t       z80_1_i,
     input  chip_pool_pkg::z80r_o_t       z80_1_o,
-    output chip_pool_pkg::ayr_i_t  [3:0] ay_i,
-    input  chip_pool_pkg::ay_o_t   [3:0] ay_o,
+    output chip_pool_pkg::ay8910_i_t [3:0] ay_i,
+    input  chip_pool_pkg::ay8910_o_t [3:0] ay_o,
     output ram_pool_pkg::pram_i_t        pr_i,
     input  ram_pool_pkg::pram_o_t        pr_o
 );
@@ -137,52 +137,32 @@ module ExcitingSoccer_SND
     wire ay3_wr = is_exctscc2 ? 1'b0   : hit_8a;
     wire ay4_wr = is_exctscc2 ? 1'b0   : hit_8e;
 
-    wire [7:0] ay1A, ay1B, ay1C, ay2A, ay2B, ay2C;
-    wire [7:0] ay3A, ay3B, ay3C, ay4A, ay4B, ay4C;
+    wire signed [17:0] ay1_x, ay2_x, ay3_x, ay4_x;
 
-    es_ay ay1 (.clk(clk), .rst_n(~reset), .cen(cen_ay1),
-               .wr(ay1_wr), .a0(A[0]), .din(cpu_dout), .A(ay1A), .B(ay1B), .C(ay1C),
+    es_ay ay1 (.clk(clk), .reset(reset), .cen(cen_ay1),
+               .wr(ay1_wr), .a0(A[0]), .din(cpu_dout), .x(ay1_x),
                .ay_i(ay_i[0]), .ay_o(ay_o[0]));
-    es_ay ay2 (.clk(clk), .rst_n(~reset), .cen(cen_ay),
-               .wr(ay2_wr), .a0(A[0]), .din(cpu_dout), .A(ay2A), .B(ay2B), .C(ay2C),
+    es_ay ay2 (.clk(clk), .reset(reset), .cen(cen_ay),
+               .wr(ay2_wr), .a0(A[0]), .din(cpu_dout), .x(ay2_x),
                .ay_i(ay_i[1]), .ay_o(ay_o[1]));
-    es_ay ay3 (.clk(clk), .rst_n(~reset), .cen(cen_ay),
-               .wr(ay3_wr), .a0(A[0]), .din(cpu_dout), .A(ay3A), .B(ay3B), .C(ay3C),
+    es_ay ay3 (.clk(clk), .reset(reset), .cen(cen_ay),
+               .wr(ay3_wr), .a0(A[0]), .din(cpu_dout), .x(ay3_x),
                .ay_i(ay_i[2]), .ay_o(ay_o[2]));
-    es_ay ay4 (.clk(clk), .rst_n(~reset), .cen(cen_ay),
-               .wr(ay4_wr), .a0(A[0]), .din(cpu_dout), .A(ay4A), .B(ay4B), .C(ay4C),
+    es_ay ay4 (.clk(clk), .reset(reset), .cen(cen_ay),
+               .wr(ay4_wr), .a0(A[0]), .din(cpu_dout), .x(ay4_x),
                .ay_i(ay_i[3]), .ay_o(ay_o[3]));
 
-    reg div = 1'b0;
-    always_ff @(posedge clk) div <= ~div;
-    wire cen_dcrm = ~div;
+    wire signed [19:0] ay_sum = {{2{ay1_x[17]}}, ay1_x} + {{2{ay2_x[17]}}, ay2_x}
+                              + {{2{ay3_x[17]}}, ay3_x} + {{2{ay4_x[17]}}, ay4_x};
 
-    wire signed [15:0] d1A, d1B, d1C, d2A, d2B, d2C;
-    wire signed [15:0] d3A, d3B, d3C, d4A, d4B, d4C;
-
-    jt49_dcrm2 #(16) r1A (.clk(clk), .cen(cen_dcrm), .rst(reset), .din({3'd0, ay1A, 5'd0}), .dout(d1A));
-    jt49_dcrm2 #(16) r1B (.clk(clk), .cen(cen_dcrm), .rst(reset), .din({3'd0, ay1B, 5'd0}), .dout(d1B));
-    jt49_dcrm2 #(16) r1C (.clk(clk), .cen(cen_dcrm), .rst(reset), .din({3'd0, ay1C, 5'd0}), .dout(d1C));
-    jt49_dcrm2 #(16) r2A (.clk(clk), .cen(cen_dcrm), .rst(reset), .din({3'd0, ay2A, 5'd0}), .dout(d2A));
-    jt49_dcrm2 #(16) r2B (.clk(clk), .cen(cen_dcrm), .rst(reset), .din({3'd0, ay2B, 5'd0}), .dout(d2B));
-    jt49_dcrm2 #(16) r2C (.clk(clk), .cen(cen_dcrm), .rst(reset), .din({3'd0, ay2C, 5'd0}), .dout(d2C));
-    jt49_dcrm2 #(16) r3A (.clk(clk), .cen(cen_dcrm), .rst(reset), .din({3'd0, ay3A, 5'd0}), .dout(d3A));
-    jt49_dcrm2 #(16) r3B (.clk(clk), .cen(cen_dcrm), .rst(reset), .din({3'd0, ay3B, 5'd0}), .dout(d3B));
-    jt49_dcrm2 #(16) r3C (.clk(clk), .cen(cen_dcrm), .rst(reset), .din({3'd0, ay3C, 5'd0}), .dout(d3C));
-    jt49_dcrm2 #(16) r4A (.clk(clk), .cen(cen_dcrm), .rst(reset), .din({3'd0, ay4A, 5'd0}), .dout(d4A));
-    jt49_dcrm2 #(16) r4B (.clk(clk), .cen(cen_dcrm), .rst(reset), .din({3'd0, ay4B, 5'd0}), .dout(d4B));
-    jt49_dcrm2 #(16) r4C (.clk(clk), .cen(cen_dcrm), .rst(reset), .din({3'd0, ay4C, 5'd0}), .dout(d4C));
-
-    wire signed [19:0] ay_sum = {{4{d1A[15]}}, d1A} + {{4{d1B[15]}}, d1B} + {{4{d1C[15]}}, d1C}
-                              + {{4{d2A[15]}}, d2A} + {{4{d2B[15]}}, d2B} + {{4{d2C[15]}}, d2C}
-                              + {{4{d3A[15]}}, d3A} + {{4{d3B[15]}}, d3B} + {{4{d3C[15]}}, d3C}
-                              + {{4{d4A[15]}}, d4A} + {{4{d4B[15]}}, d4B} + {{4{d4C[15]}}, d4C};
+    // AY level = 85/1024 (0.083) of the chips' output scale (32768 = 1.0) per chip
+    wire signed [29:0] ay_scaled = ay_sum * 30'sd85;
+    wire signed [19:0] ay_lvl    = ay_scaled[29:10];
 
     wire signed [19:0] dac_sum = {{3{dac1_signed[16]}}, dac1_signed}
                                + {{3{dac2_signed[16]}}, dac2_signed};
 
-    wire signed [19:0] mix = (dac_sum >>> 2) + (dac_sum >>> 4)
-                           + (ay_sum  >>> 2);
+    wire signed [19:0] mix = (dac_sum >>> 2) + (dac_sum >>> 4) + ay_lvl;
 
     assign sound_out = pause ? 16'sd0 : mix[15:0];
 
@@ -214,16 +194,14 @@ endmodule
 module es_ay
 (
     input        clk,
-    input        rst_n,
+    input        reset,
     input        cen,
     input        wr,
     input        a0,          // 0 = data write, 1 = address latch
     input  [7:0] din,
-    output [7:0] A,
-    output [7:0] B,
-    output [7:0] C,
-    output chip_pool_pkg::ayr_i_t ay_i,
-    input  chip_pool_pkg::ay_o_t  ay_o
+    output signed [17:0] x,   // AY output with the curve offset removed
+    output chip_pool_pkg::ay8910_i_t ay_i,
+    input  chip_pool_pkg::ay8910_o_t ay_o
 );
 
     reg       pending = 1'b0;
@@ -231,7 +209,7 @@ module es_ay
     reg [7:0] din_lat = 8'd0;
 
     always_ff @(posedge clk) begin
-        if (!rst_n) pending <= 1'b0;
+        if (reset) pending <= 1'b0;
         else if (wr) begin
             pending <= 1'b1;
             bc1_lat <= a0;
@@ -239,15 +217,24 @@ module es_ay
         end else if (cen) pending <= 1'b0;
     end
 
-    assign ay_i.rst_n  = rst_n;
+    assign ay_i.rst    = reset;
     assign ay_i.ce     = cen;
+    assign ay_i.sel    = 1'b1;
+    assign ay_i.bc2    = 1'b1;
     assign ay_i.bdir   = pending;
     assign ay_i.bc1    = bc1_lat;
     assign ay_i.din    = din_lat;
     assign ay_i.ioa_in = 8'hFF;
     assign ay_i.iob_in = 8'hFF;
-    assign A = ay_o.a;
-    assign B = ay_o.b;
-    assign C = ay_o.c;
+    assign ay_i.ym = 1'b0;
+
+    // The mix carries the chip's output-curve offset (-12288 with every channel off); a slow high-pass removes it
+    // (reset value = the idle level, so no step at power-up). One step per AY clock enable.
+    reg  signed [32:0] dc = -33'sd402653184;
+    assign x = $signed(ay_o.mix) - dc[32:15];
+    always_ff @(posedge clk) begin
+        if (reset)    dc <= -33'sd402653184;
+        else if (cen) dc <= dc + 33'(x);
+    end
 
 endmodule
