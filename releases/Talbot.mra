@@ -9,11 +9,11 @@
     <series>Talbot</series>
     <year>1982</year>
     <manufacturer>Alpha Denshi Co. (Volt Electronics license)</manufacturer>
-    <category>Maze</category>
+    <category>Sports</category>
 
     <setname>talbot</setname>
     <parent>talbot</parent>
-    <mameversion>0270</mameversion>
+    <mameversion>0289</mameversion>
     <rbf>ChampionBaseball</rbf>
     <about></about>
 
@@ -25,14 +25,24 @@
     <joystick>8-way</joystick>
     <special_controls></special_controls>
     <num_buttons>2</num_buttons>
-    <buttons names="Button 1,Button 2,-,Coin,Start 1P,Start 2P,Pause" default="A,B,Select,Start,R,L"/>
+    <buttons names="Fire,Button 2,-,-,Coin,Start 1P,Start 2P,Pause,-,-,-" default="A,B,Select,Start,R,L"/>
 
     <switches default="33">
-        <dip bits="0,1" name="Coinage" ids="Free Play,1C/3C,1C/2C,1C/1C"/>
-        <dip bits="2,3" name="Lives" ids="3,4,5,6"/>
-        <dip bits="4,5" name="Rabbits to Capture" ids="4,5,6,8"/>
-        <dip bits="6"   name="Cabinet" ids="Upright,Cocktail"/>
+        <dip name="Coinage" bits="0,1" ids="1C/1C,1C/2C,1C/3C,Free Play" values="3,2,1,0"/>
+        <dip name="Lives" bits="2,3" ids="3,4,5,6"/>
+        <dip name="Rabbits to Capture" bits="4,5" ids="4,5,6,8"/>
+        <dip name="Cabinet" bits="6" ids="Upright,Cocktail"/>
     </switches>
+
+    <!-- Index 1: Config -->
+    <rom index="1">
+        <part>
+            07 10 00 00 FF FF FF 33 FF FF 80 80 80 00 80 80
+            05 00 00 06 01 03 04 02 0D 00 00 0E 09 0B 0C 0A
+            13 14 11 12 00 00 00 00 00 00 00 00 00 00 00 00
+            00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+        </part>
+    </rom>
 
     <!-- Index 0: ROM -->
     <rom index="0" md5="none" zip="talbot.zip">
@@ -42,32 +52,16 @@
         <part crc="56464614" name="14.11h"/>
         <part crc="0225b7ef" name="15.10i"/>
         <part crc="1612adf5" name="16.11i"/>
-    </rom>
-
-    <!-- Index 2: ROM -->
-    <rom index="2" md5="none" zip="talbot.zip">
+        <part repeat="0x12000">00</part>
         <part crc="bde14194" name="7.6a"/>
+        <part repeat="0x3000">00</part>
         <part crc="ddcd227a" name="8.6b"/>
-    </rom>
-
-    <!-- Index 6: ROM -->
-    <rom index="6" md5="none" zip="talbot.zip">
+        <part repeat="0x3000">00</part>
         <part crc="b77931ac" name="alpha-8201_44801a75_2f25.bin"/>
-    </rom>
-
-    <!-- Index 7: ROM -->
-    <rom index="7" md5="none" zip="talbot.zip">
         <part crc="7a153c60" name="mb7051.7h"/>
         <part crc="a3189986" name="mb7052.5e"/>
     </rom>
 
-    <!-- Index 5: Config -->
-    <rom index="5"><part>07</part></rom>
-
-    <!-- Index 4: NVRAM -->
-    <rom index="4"></rom>
-    <nvram index="4" size="48"></nvram>
-
-    <remark>Talbot (Alpha Denshi, Volt Electronics license)</remark>
-    <mratimestamp>20260824000000</mratimestamp>
+    <remark>Talbot (Alpha Denshi Co. (Volt Electronics License))</remark>
+    <mratimestamp>20261030000000</mratimestamp>
 </misterromdescription>

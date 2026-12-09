@@ -20,11 +20,9 @@ module championbaseball_dispatcher
 
     input         [24:0] ioctl_addr,
     input          [7:0] ioctl_data,
-    input                ioctl_wr,
-    input          [7:0] ioctl_index,
-    input                ioctl_download,
+    input                ioctl_wr0,              // index-0 (ROM) write
 
-    output         [7:0] set_id,
+    input          [7:0] variant,                  // game-ID block byte 0
 
     input         [15:0] hs_addr,
     input          [7:0] hs_din,
@@ -62,33 +60,50 @@ wire  [7:0] gfx3_data;
 wire [12:0] mcu_addr;
 wire  [7:0] mcu_data;
 
-/////////////////////////////  ROM store (MRA indexes 0-2, 5-9)  /////////////////////////////
+/////////////////////////////  ROM store (MRA index 0, tools/gen_mra.py REGIONS)  /////////////////////////////
 
-// one dpram_dc per region: port A = the board's read address, port B = the ioctl download (region = index)
-wire dl = ioctl_wr && ioctl_download;
-// index 5: set id (0x00 champbas, 01 champbasj, 02 champbasja, 03 champbasjb, 04 champbb2, 05 champbb2j, 06 tbasebal,
-// 07 talbot, 08 exctsccr, 09 exctscc2, 0A exctsccrb)
-logic [7:0] set_id_r = 8'd0;
-always_ff @(posedge clk_49m) if (dl && ioctl_index == 8'd5 && ioctl_addr == 25'd0) set_id_r <= ioctl_data;
-assign set_id = set_id_r;
+// index 0 = the ROM regions as dumped (gen_mra.py REGIONS): maincpu 0x00000 (32K), audiocpu 0x08000 (64K), gfx1 0x18000 (16K),
+// gfx2 0x1C000 (8K), gfx3 0x1E000 (8K), alpha_8201:mcu 0x20000 (8K), proms 0x22000 (1K). Every base is aligned to its
+// block, so the block address is the low ioctl bits (audiocpu: 0x08000-0x17FFF -> bit 15 inverted).
+wire [24:0] a = ioctl_addr;
+wire cs_main  = a < 25'h08000;
+wire cs_audio = a >= 25'h08000 && a < 25'h18000;
+wire cs_gfx1  = a >= 25'h18000 && a < 25'h1C000;
+wire cs_gfx2  = a >= 25'h1C000 && a < 25'h1E000;
+wire cs_gfx3  = a >= 25'h1E000 && a < 25'h20000;
+wire cs_mcu   = a >= 25'h20000 && a < 25'h22000;
+wire cs_prom  = a >= 25'h22000 && a < 25'h22400;
+wire [15:0] audio_dl_a = {~a[15], a[14:0]};
 
-// 0: main Z80 32K | 1: sound Z80 64K (the full Z80 address) | 2: gfx planes 0 / 1, tiles then sprites
 dpram_dc #(.widthad_a(15)) maincpu_rom  (.clock_a(clk_49m), .address_a(maincpu_addr),  .q_a(maincpu_data),
-    .clock_b(clk_49m), .address_b(ioctl_addr[14:0]), .data_b(ioctl_data), .wren_b(dl && ioctl_index == 8'd0));
+    .clock_b(clk_49m), .address_b(a[14:0]),   .data_b(ioctl_data), .wren_b(ioctl_wr0 && cs_main));
 dpram_dc #(.widthad_a(16)) audiocpu_rom (.clock_a(clk_49m), .address_a(audiocpu_addr), .q_a(audiocpu_data),
-    .clock_b(clk_49m), .address_b(ioctl_addr[15:0]), .data_b(ioctl_data), .wren_b(dl && ioctl_index == 8'd1));
-dpram_dc #(.widthad_a(14)) gfx_p01_rom  (.clock_a(clk_49m), .address_a(gfx_p01_addr),  .q_a(gfx_p01_data),
-    .clock_b(clk_49m), .address_b(ioctl_addr[13:0]), .data_b(ioctl_data), .wren_b(dl && ioctl_index == 8'd2));
-// 6: ALPHA-8201 / 8302 MCU program | 7: colour PROMs (palette + pen LUT) | 8: exctsccr plane-2 source (6_c5, raw)
-// 9: 4bpp sprites (Exciting Soccer family)
+    .clock_b(clk_49m), .address_b(audio_dl_a), .data_b(ioctl_data), .wren_b(ioctl_wr0 && cs_audio));
 dpram_dc #(.widthad_a(13)) mcu_rom      (.clock_a(clk_49m), .address_a(mcu_addr),      .q_a(mcu_data),
-    .clock_b(clk_49m), .address_b(ioctl_addr[12:0]), .data_b(ioctl_data), .wren_b(dl && ioctl_index == 8'd6));
+    .clock_b(clk_49m), .address_b(a[12:0]),   .data_b(ioctl_data), .wren_b(ioctl_wr0 && cs_mcu));
 dpram_dc #(.widthad_a(10)) prom_rom     (.clock_a(clk_49m), .address_a(prom_addr),     .q_a(prom_data),
-    .clock_b(clk_49m), .address_b(ioctl_addr[9:0]),  .data_b(ioctl_data), .wren_b(dl && ioctl_index == 8'd7));
-dpram_dc #(.widthad_a(13)) gfx_p3_rom   (.clock_a(clk_49m), .address_a(gfx_p3_addr),   .q_a(gfx_p3_data),
-    .clock_b(clk_49m), .address_b(ioctl_addr[12:0]), .data_b(ioctl_data), .wren_b(dl && ioctl_index == 8'd8));
+    .clock_b(clk_49m), .address_b(a[9:0]),    .data_b(ioctl_data), .wren_b(ioctl_wr0 && cs_prom));
 dpram_dc #(.widthad_a(13)) gfx3_rom     (.clock_a(clk_49m), .address_a(gfx3_addr),     .q_a(gfx3_data),
-    .clock_b(clk_49m), .address_b(ioctl_addr[12:0]), .data_b(ioctl_data), .wren_b(dl && ioctl_index == 8'd9));
+    .clock_b(clk_49m), .address_b(a[12:0]),   .data_b(ioctl_data), .wren_b(ioctl_wr0 && cs_gfx3));
+
+// The video board reads planes 0 / 1 as one 16K window: 0x0000 gfx1 0-0FFF, 0x1000 gfx2 0-0FFF, 0x2000 gfx1 1000-1FFF,
+// 0x3000 gfx2 1000-1FFF (tiles in the low half of each ROM, sprites in the high half; Talbot's 4K ROMs fill the low
+// half only) -> ROM = window bit 12, offset = {bit 13, bits 11-0}. Exciting Soccer's plane-2 source (6_c5) is gfx1
+// 0x2000-0x3FFF, read on gfx1 port B (the download port, idle once the ROMs are in).
+wire [12:0] p01_ofs = {gfx_p01_addr[13], gfx_p01_addr[11:0]};
+logic       p01_sel;
+always_ff @(posedge clk_49m) p01_sel <= gfx_p01_addr[12];
+wire  [7:0] gfx1_q, gfx2_q;
+dpram_dc #(.widthad_a(14)) gfx1_rom     (.clock_a(clk_49m), .address_a({1'b0, p01_ofs}), .q_a(gfx1_q),
+    .clock_b(clk_49m), .address_b(ioctl_wr0 ? a[13:0] : {1'b1, gfx_p3_addr}), .data_b(ioctl_data),
+    .wren_b(ioctl_wr0 && cs_gfx1), .q_b(gfx_p3_data));
+dpram_dc #(.widthad_a(13)) gfx2_rom     (.clock_a(clk_49m), .address_a(p01_ofs),         .q_a(gfx2_q),
+    .clock_b(clk_49m), .address_b(a[12:0]),   .data_b(ioctl_data), .wren_b(ioctl_wr0 && cs_gfx2));
+assign gfx_p01_data = p01_sel ? gfx2_q : gfx1_q;
+
+// set id = the game-ID block's variant (0x00 champbas, 01 champbasj, 02 champbasja, 03 champbasjb, 04 champbb2,
+// 05 champbb2j, 07 talbot, 08 exctsccr family, 09 exctscc2, 0A exctsccrb)
+wire [7:0] set_id = variant;
 
 wire use_exctsccr_snd = (set_id == 8'h08) || (set_id == 8'h09);
 
@@ -228,11 +243,9 @@ ChampionBaseball_MAIN main_board
     .sound_latch_wr(sound_latch_wr),
 
     .clk_dl(clk_49m),
-    .ioctl_download(ioctl_download),
-    .ioctl_index(ioctl_index),
     .ioctl_addr(ioctl_addr),
     .ioctl_data(ioctl_data),
-    .ioctl_wr(ioctl_wr),
+    .ioctl_wr0(ioctl_wr0),
 
     .video_r(video_r),
     .video_g(video_g),

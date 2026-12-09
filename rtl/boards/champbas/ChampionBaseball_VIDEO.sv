@@ -39,11 +39,9 @@ module ChampionBaseball_VIDEO
     input        [7:0]  gfx3_data,
 
     input               clk_dl,
-    input               ioctl_download,
-    input        [7:0]  ioctl_index,
     input       [24:0]  ioctl_addr,
     input        [7:0]  ioctl_data,
-    input               ioctl_wr,
+    input               ioctl_wr0,          // index-0 (ROM) write; PROMs at 0x22000
 
     output       [7:0]  VGA_R,
     output       [7:0]  VGA_G,
@@ -305,8 +303,7 @@ module ChampionBaseball_VIDEO
     wire [8:0] lut4_off = ioctl_addr[8:0] - 9'h120;
 
     always_ff @(posedge clk_dl) begin
-        if (ioctl_wr && ioctl_download && (ioctl_index == 8'd7)
-            && (ioctl_addr >= 25'h120) && (ioctl_addr < 25'h220))
+        if (ioctl_wr0 && (ioctl_addr >= 25'h22120) && (ioctl_addr < 25'h22220))
             lut4_opaque[lut4_off[7:0]] <= |ioctl_data[3:0];
     end
 
@@ -462,7 +459,7 @@ module ChampionBaseball_VIDEO
     reg [7:0] pal_prom [0:31];
 
     always_ff @(posedge clk_dl) begin
-        if (ioctl_wr && ioctl_download && (ioctl_index == 8'd7) && (ioctl_addr < 25'h20))
+        if (ioctl_wr0 && (ioctl_addr >= 25'h22000) && (ioctl_addr < 25'h22020))
             pal_prom[ioctl_addr[4:0]] <= ioctl_data;
     end
 

@@ -47,11 +47,9 @@ module ChampionBaseball_MAIN
     output               sound_latch_wr,
 
     input                clk_dl,
-    input                ioctl_download,
-    input         [7:0]  ioctl_index,
     input        [24:0]  ioctl_addr,
     input         [7:0]  ioctl_data,
-    input                ioctl_wr,
+    input                ioctl_wr0,          // index-0 (ROM) write
 
     output        [7:0]  video_r, video_g, video_b,
     output               video_hsync, video_vsync,
@@ -302,11 +300,9 @@ module ChampionBaseball_MAIN
         .spr_attr_data(spr_attr_data),
 
         .clk_dl(clk_dl),
-        .ioctl_download(ioctl_download),
-        .ioctl_index(ioctl_index),
         .ioctl_addr(ioctl_addr),
         .ioctl_data(ioctl_data),
-        .ioctl_wr(ioctl_wr),
+        .ioctl_wr0(ioctl_wr0),
 
         .VGA_R(video_r),
         .VGA_G(video_g),
