@@ -63,6 +63,18 @@
         <part crc="2e481ffa" name="5k.bpr"/>
     </rom>
 
+    <!-- Index 3: Hiscore -->
+    <rom index="3" md5="none">
+        <part>
+            02 9C 40 00 00 FF 00 02 00 02 00 01 11 11 00 00
+            00 00 8C 30 00 2F 40 00
+            00 00 8C 5C 00 01 05 05
+        </part>
+    </rom>
+    <!-- Index 4: NVRAM -->
+    <rom index="4"></rom>
+    <nvram index="4" size="48"></nvram>
+
     <remark>Champion Base Ball (Japan Set 3) (Alpha Denshi Co.)</remark>
     <mratimestamp>20261030000000</mratimestamp>
 </misterromdescription>

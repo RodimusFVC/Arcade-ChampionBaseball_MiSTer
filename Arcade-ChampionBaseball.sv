@@ -258,17 +258,38 @@ ctl_port_map #(.NP(NP), .IDW(7), .BASE_MODE(1)) port_map
 	.ports(in_ports)
 );
 
-/////////////////////////////  Hiscore (not wired yet: the board keeps the port)  /////////////////////////////
+/////////////////////////////  Hiscore  /////////////////////////////
 
-wire [15:0] hs_address      = 16'd0;
-wire  [7:0] hs_data_in      = 8'd0;
+// hiscore.v (MRA index 3 config / index 4 save): RAM through the board's hs port = work RAM 8800 / RAM 7C00 port B
+wire [15:0] hs_address;
+wire  [7:0] hs_data_in;
 wire  [7:0] hs_data_out;
-wire        hs_write_enable = 1'b0;
-wire        hs_access_read  = 1'b0;
-wire        hs_access_write = 1'b0;
-wire        hs_pause        = 1'b0;
-assign      ioctl_din        = 8'd0;
-assign      ioctl_upload_req = 1'b0;
+wire        hs_write_enable;
+wire        hs_access_read;
+wire        hs_access_write;
+wire        hs_pause;
+wire        hs_configured;
+
+hiscore #(
+	.HS_ADDRESSWIDTH(16),
+	.CFG_ADDRESSWIDTH(4),
+	.CFG_LENGTHWIDTH(2)
+) hi (
+	.*,
+	.clk(CLK_49M),
+	.paused(pause_cpu),
+	.autosave(status[27]),
+	.ram_address(hs_address),
+	.data_from_ram(hs_data_out),
+	.data_to_ram(hs_data_in),
+	.data_from_hps(ioctl_dout),
+	.data_to_hps(ioctl_din),
+	.ram_write(hs_write_enable),
+	.ram_intent_read(hs_access_read),
+	.ram_intent_write(hs_access_write),
+	.pause_cpu(hs_pause),
+	.configured(hs_configured)
+);
 
 /////////////////////////////  Board  /////////////////////////////
 

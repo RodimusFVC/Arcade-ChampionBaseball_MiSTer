@@ -62,6 +62,17 @@
         <part crc="a3189986" name="mb7052.5e"/>
     </rom>
 
+    <!-- Index 3: Hiscore -->
+    <rom index="3" md5="none">
+        <part>
+            0A BB 40 00 00 FF 00 02 00 02 00 01 11 11 00 00
+            00 00 87 C0 00 30 41 00
+        </part>
+    </rom>
+    <!-- Index 4: NVRAM -->
+    <rom index="4"></rom>
+    <nvram index="4" size="48"></nvram>
+
     <remark>Talbot (Alpha Denshi Co. (Volt Electronics License))</remark>
     <mratimestamp>20261030000000</mratimestamp>
 </misterromdescription>

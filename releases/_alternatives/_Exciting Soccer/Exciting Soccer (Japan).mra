@@ -68,6 +68,18 @@
         <part crc="8a9c0edf" name="prom2.8r"/>
     </rom>
 
+    <!-- Index 3: Hiscore -->
+    <rom index="3" md5="none">
+        <part>
+            02 6A C0 00 00 FF 00 02 00 02 00 01 11 11 00 00
+            00 00 7C 90 00 30 4D 00
+            00 00 7C 60 00 03 02 00
+        </part>
+    </rom>
+    <!-- Index 4: NVRAM -->
+    <rom index="4"></rom>
+    <nvram index="4" size="51"></nvram>
+
     <remark>Exciting Soccer (Japan) (Alpha Denshi Co.)</remark>
     <mratimestamp>20261030000000</mratimestamp>
 </misterromdescription>

@@ -52,8 +52,17 @@ class Core(mra_lib.Core):
         ("exctsccr", "init_exctsccr"): 0x08, ("exctscc2", "init_exctsccr"): 0x09, ("exctsccrb", "init_exctsccr"): 0x0A,
     }
     SKIP = {"tbasebal": "MAME NOT_WORKING: 68705 protection MCU undumped (stubbed)"}
-    HISCORE_SKIP = {"talbot", "champbas", "champbasj", "champbasja", "champbasjb", "champbb2", "champbb2j",
-                    "exctsccr", "exctsccru", "exctsccra", "exctsccrj", "exctsccrjo", "exctsccrb", "exctscc2"}  # Build 4
+    # hiscore: the frame each set's table holds its defaults, measured in the core (verilator board_tb +hwlo / +hwhi
+    # write tap, 2026-12-09); every Champion Base Ball variant builds champbas's table at 8C30 (same bytes, tapped)
+    HISCORE_INIT_FRAME = {"talbot": 220, "champbas": 52, "champbasj": 64, "champbasja": 15, "champbasjb": 34,
+                          "champbb2": 59, "champbb2j": 60, "exctsccr": 48, "exctsccru": 48, "exctsccra": 48,
+                          "exctsccrj": 48, "exctsccrjo": 48, "exctsccrb": 2, "exctscc2": 49}
+    HISCORE_OWN_FIRST = True
+    HISCORE_FROM = {**{s: "champbas" for s in ("champbasj", "champbasja", "champbasjb", "champbb2", "champbb2j")},
+                    "exctscc2": "exctsccr"}                       # exctscc2: exctsccr's table at 7C90 / 7C60 (tapped)
+    # Talbot has no hiscore.dat entry: its table is 6 x ("ALPHA" + 3-byte BCD score) at 87C0-87EF (video RAM page),
+    # found in MAME's RAM by the owner and confirmed by the core's write tap
+    HISCORE_EXTRA = {"talbot": ["@:maincpu,program,87c0,30,41,00"]}
     FOUR_PLAYERS = False
     PORTS = [("P1",), ("P2",), ("SYSTEM",), ("DSW",), ("UNUSED4",), ("UNUSED5",)]   # 6 slots = top level NP 6
     PORT_SLOTS = 6
@@ -65,6 +74,11 @@ class Core(mra_lib.Core):
         **{m: {1: "Kick", 2: "Chase"} for m in ("exctsccr", "exctscc2", "exctsccrb")},
     }
     DEFAULT_CATEGORY = "Sports"
+
+    def __init__(self):
+        super().__init__()
+        for name, lines in self.HISCORE_EXTRA.items():
+            self.hiscores.setdefault(name, lines)
 
 
 if __name__ == "__main__":

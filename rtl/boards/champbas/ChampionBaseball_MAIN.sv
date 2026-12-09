@@ -95,7 +95,12 @@ module ChampionBaseball_MAIN
     wire cs_ram   = (A[15:11] == 5'b1000_1);
     wire cs_io    = (A[15:8]  == 8'hA0);
 
-    wire cen_cpu_wr = cen_cpu & ~pause;
+    // the CPU restarts 2 clocks after a pause: the video RAM's CPU port carries the hiscore address while the hiscore
+    // engine holds the pause, so the first CPU read after it must see the CPU's own address again
+    reg  [1:0] pause_d = 2'b00;
+    always_ff @(posedge clk) pause_d <= {pause_d[0], pause};
+    wire cpu_run    = ~pause & ~pause_d[0] & ~pause_d[1];
+    wire cen_cpu_wr = cen_cpu & cpu_run;
 
     wire mem_rd = ~mreq_n & ~rd_n;
     wire mem_wr = ~mreq_n & ~wr_n;
@@ -355,7 +360,7 @@ module ChampionBaseball_MAIN
     assign wr_n   = z80_0_o.wr_n;
 
     assign z80_0_i.reset_n = ~reset_i;
-    assign z80_0_i.ce      = cen_cpu & ~pause;
+    assign z80_0_i.ce      = cen_cpu & cpu_run;
     assign z80_0_i.int_n   = int_n;
     assign z80_0_i.nmi_n   = 1'b1;
     assign z80_0_i.di      = cpu_din;
